@@ -55,16 +55,18 @@ Positive savings means Tiered was cheaper. Statements that can't be parsed are s
 
 ## Rates
 
-Rates live in `rates.yaml`, which you can edit by hand. Each entry applies from its `effective` date until the next entry:
+Rates live in `rates.yaml`, which you can edit by hand. Each entry has an inclusive `start` and `end` date:
 
 ```yaml
 tou:
-  - effective: 2026-11-01
+  - start: 2026-11-01
+    end: 2027-04-30
     on_peak: 0.189
     mid_peak: 0.146
     off_peak: 0.091
 tiered:
-  - effective: 2026-11-01
+  - start: 2026-11-01
+    end: 2027-04-30
     tier1: 0.112
     tier2: 0.132
 thresholds:        # residential tier 1 monthly kWh
@@ -72,4 +74,4 @@ thresholds:        # residential tier 1 monthly kWh
   winter: 1000
 ```
 
-It currently covers Nov 1, 2025 onward, from the OEB RPP price report (2025-10-17), the OEB backgrounder (2026-10-16), and Alectra's pricing pages. Statements dated before the first entry are skipped with a "No rate defined" warning rather than guessed. To analyze older bills, or when the OEB sets new prices, add a block to `tou` and `tiered`. To use a different file locally, pass `--rates path/to/rates.yaml`.
+It currently covers Nov 1, 2025 onward, from the OEB RPP price report (2025-10-17), the OEB backgrounder (2026-10-16), and Alectra's pricing pages. Every billed day of a statement must fall inside a period. Otherwise the statement is skipped with a "No rate defined for <date>" warning that lists the covered ranges, so you know when to add the next period. Overlapping periods are rejected at load time. To analyze older bills, or when the OEB sets new prices, add a block to `tou` and `tiered`. To use a different file locally, pass `--rates path/to/rates.yaml`.

@@ -1,7 +1,9 @@
 # Rate tables for analyze.py. Edit by hand to add new periods.
 #
-# Each entry applies from its `effective` date until the next entry's date.
-# Statements dated before the first entry fail with a "No rate defined" error.
+# Each entry applies from `start` to `end`, both inclusive. Periods must not
+# overlap. Every billed day of a statement must fall inside a period, otherwise
+# that statement is skipped with a "No rate defined" error naming the missing
+# date. When a new statement arrives with no rate, add the next period here.
 # Prices are $/kWh. Add a new block whenever the OEB changes prices (Nov 1,
 # and May 1 if they change mid-year).
 #
@@ -10,32 +12,38 @@
 
 tou:
   # Nov 1, 2025 - Apr 30, 2026
-  - effective: 2025-11-01
+  - start: 2025-11-01
+    end: 2026-04-30
     on_peak: 0.203
     mid_peak: 0.157
     off_peak: 0.098
   # May 1, 2026 - Oct 31, 2026
-  - effective: 2026-05-01
+  - start: 2026-05-01
+    end: 2026-10-31
     on_peak: 0.203
     mid_peak: 0.157
     off_peak: 0.098
   # Nov 1, 2026 - Apr 30, 2027
-  - effective: 2026-11-01
+  - start: 2026-11-01
+    end: 2027-04-30
     on_peak: 0.189
     mid_peak: 0.146
     off_peak: 0.091
 
 tiered:
   # Nov 1, 2025 - Apr 30, 2026
-  - effective: 2025-11-01
+  - start: 2025-11-01
+    end: 2026-04-30
     tier1: 0.120
     tier2: 0.142
   # May 1, 2026 - Oct 31, 2026
-  - effective: 2026-05-01
+  - start: 2026-05-01
+    end: 2026-10-31
     tier1: 0.120
     tier2: 0.142
   # Nov 1, 2026 - Apr 30, 2027
-  - effective: 2026-11-01
+  - start: 2026-11-01
+    end: 2027-04-30
     tier1: 0.112
     tier2: 0.132
 

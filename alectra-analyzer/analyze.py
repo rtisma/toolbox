@@ -118,21 +118,45 @@ class Statement:
 R = TypeVar("R")
 
 
-class RateSchedule(Generic[R]):
-    """Rates effective from a date until the next entry. Never guesses:
-    dates before the first entry raise an error."""
+@dataclass(frozen=True)
+class RatePeriod(Generic[R]):
+    start: date  # inclusive
+    end: date  # inclusive
+    rates: R
 
-    def __init__(self, entries: Iterable[tuple[date, R]]):
-        self._entries = sorted(entries, key=lambda e: e[0])
+    def covers(self, d: date) -> bool:
+        return self.start <= d <= self.end
+
+
+class RateSchedule(Generic[R]):
+    """Rates for explicit, inclusive date ranges. Never guesses: a date not
+    inside any period raises an error naming the plan and the covered ranges."""
+
+    def __init__(self, name: str, periods: Iterable[RatePeriod[R]]):
+        self.name = name
+        self._periods = sorted(periods, key=lambda p: p.start)
+        for p in self._periods:
+            if p.end < p.start:
+                raise ValueError(f"{name}: period {p.start}..{p.end} ends before it starts")
+        for prev, nxt in zip(self._periods, self._periods[1:]):
+            if nxt.start <= prev.end:
+                raise ValueError(
+                    f"{name}: periods overlap ({prev.start}..{prev.end} and {nxt.start}..{nxt.end})"
+                )
 
     def at(self, d: date) -> R:
-        found = None
-        for effective, rates in self._entries:
-            if effective <= d:
-                found = rates
-        if found is None:
-            raise ValueError(f"No rate defined for {d}; add it to the rate tables")
-        return found
+        for p in self._periods:
+            if p.covers(d):
+                return p.rates
+        covered = ", ".join(f"{p.start}..{p.end}" for p in self._periods) or "none"
+        raise ValueError(f"No {self.name} rate defined for {d} (covered: {covered}); add it to rates.yaml")
+
+    def require_coverage(self, start: date, end: date) -> None:
+        """Every billed day in [start, end) must have a rate."""
+        d = start
+        while d < end:
+            self.at(d)
+            d += timedelta(days=1)
 
 
 @dataclass(frozen=True)
@@ -173,12 +197,18 @@ class RateConfig:
             }
             return cls(
                 RateSchedule(
-                    (e["effective"], TouRates(float(e["on_peak"]), float(e["mid_peak"]), float(e["off_peak"])))
-                    for e in raw["tou"]
+                    "TOU",
+                    (
+                        RatePeriod(e["start"], e["end"], TouRates(float(e["on_peak"]), float(e["mid_peak"]), float(e["off_peak"])))
+                        for e in raw["tou"]
+                    ),
                 ),
                 RateSchedule(
-                    (e["effective"], TieredRates(float(e["tier1"]), float(e["tier2"])))
-                    for e in raw["tiered"]
+                    "Tiered",
+                    (
+                        RatePeriod(e["start"], e["end"], TieredRates(float(e["tier1"]), float(e["tier2"])))
+                        for e in raw["tiered"]
+                    ),
                 ),
                 thresholds,
             )
@@ -235,6 +265,7 @@ class TouPlan(Plan):
         self.schedule = schedule
 
     def cost(self, statement: Statement) -> float:
+        self.schedule.require_coverage(statement.start, statement.end)
         total = 0.0
         for seg in statement.segments():
             rates = self.schedule.at(seg.start)
@@ -256,6 +287,7 @@ class TieredPlan(Plan):
         self.days_per_month = days_per_month
 
     def cost(self, statement: Statement) -> float:
+        self.schedule.require_coverage(statement.start, statement.end)
         total = 0.0
         for seg in statement.segments():
             threshold = self.thresholds[seg.season] * seg.days / self.days_per_month
