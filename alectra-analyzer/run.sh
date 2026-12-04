@@ -28,8 +28,11 @@ if [[ -n "${REBUILD:-}" ]] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; t
   docker build -q -t "$IMAGE" "$HERE" >&2
 fi
 
+# The current directory is mounted writable at /out; statements.csv lands there.
 # rates.yaml is mounted over the baked-in copy so edits apply without a rebuild.
 exec docker run --rm \
   -v "$mount_src":/data:ro \
   -v "$HERE/rates.yaml":/app/rates.yaml:ro \
+  -v "$PWD":/out \
+  -w /out \
   "$IMAGE" "$container_path"

@@ -18,6 +18,7 @@ Positive "savings" = Tiered would have been cheaper than TOU.
 from __future__ import annotations
 
 import argparse
+import csv
 import re
 import sys
 from abc import ABC, abstractmethod
@@ -82,6 +83,10 @@ class Statement:
     @property
     def kwh(self) -> float:
         return sum(l.kwh for l in self.lines)
+
+    def kwh_by_kind(self, kind: str) -> float:
+        """Total kWh for On / Mid / Off peak, across seasons."""
+        return sum(l.kwh for l in self.lines if l.kind == kind)
 
     @property
     def billed_tou_cost(self) -> float:
@@ -388,6 +393,33 @@ class Report:
         return "\n".join(out)
 
 
+class CsvExporter:
+    """One row per statement, so the parsed values can be checked by eye
+    against the PDFs."""
+
+    COLUMNS = [
+        "file", "period_start", "period_end", "days", "total_kwh",
+        "on_peak_kwh", "mid_peak_kwh", "off_peak_kwh",
+        "tou_cost", "tiered_cost", "tiered_saved",
+    ]
+
+    def __init__(self, comparisons: list[Comparison]):
+        self.comparisons = comparisons
+
+    def write(self, path: Path) -> None:
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(self.COLUMNS)
+            for c in self.comparisons:
+                st = c.statement
+                w.writerow([
+                    st.path.name, st.start.isoformat(), st.end.isoformat(),
+                    (st.end - st.start).days, f"{st.kwh:.3f}",
+                    f"{st.kwh_by_kind('On'):.3f}", f"{st.kwh_by_kind('Mid'):.3f}", f"{st.kwh_by_kind('Off'):.3f}",
+                    f"{c.tou_cost:.2f}", f"{c.tiered_cost:.2f}", f"{c.savings:.2f}",
+                ])
+
+
 # ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
@@ -403,6 +435,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="+", help="PDF files and/or directories of PDFs")
     ap.add_argument("--rates", type=Path, default=DEFAULT_RATES_FILE, help="rates YAML file (default: rates.yaml next to this script)")
+    ap.add_argument("--csv", type=Path, default=Path("statements.csv"), help="write one row per statement to this CSV (default: statements.csv in the current directory)")
     args = ap.parse_args(argv)
 
     rates = RateConfig.load(args.rates)
@@ -413,6 +446,8 @@ def main(argv: list[str] | None = None) -> int:
     if not comparisons:
         return 1
     print(Report(comparisons).render())
+    CsvExporter(comparisons).write(args.csv)
+    print(f"Wrote {args.csv}")
     return 0
 
 
