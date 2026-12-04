@@ -39,6 +39,22 @@ Tiered would have saved ~$0.63 pre-tax over 1 statement(s): consider switching.
 
 Positive savings means Tiered was cheaper. Statements that can't be parsed are skipped with a warning on stderr.
 
+## CSV output
+
+Each run also writes `statements.csv` with one row per statement, so you can check the parsed values against your PDFs by eye:
+
+| Column | Meaning |
+|---|---|
+| `file` | PDF file name |
+| `period_start`, `period_end`, `days` | Billing period (end date exclusive) |
+| `total_kwh` | Total kWh across all TOU lines |
+| `on_peak_kwh`, `mid_peak_kwh`, `off_peak_kwh` | kWh per TOU period, summed across seasons |
+| `tou_cost` | Supply cost billed on TOU ($) |
+| `tiered_cost` | Supply cost re-priced on Tiered ($) |
+| `tiered_saved` | `tou_cost - tiered_cost`; positive means Tiered was cheaper |
+
+With `run.sh` the file is written to the directory you run the command from. Locally it goes to the current directory. Use `--csv path/to/file.csv` to write it elsewhere (local Python only).
+
 ## How it works
 
 - Parses the billing period and each Summer/Winter × On/Mid/Off-peak line from the bill.
