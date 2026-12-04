@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Generic, Iterable, Iterator, TypeVar
 
 import pdfplumber
+import yaml
 
 HST = 0.13
 # Tier threshold is a monthly figure; scaled by days/this for the billing
@@ -150,23 +151,39 @@ class TieredRates:
     tier2: float
 
 
-# Verified against the OEB RPP Price Report (2025-10-17), the OEB backgrounder
-# (2026-10-16) and Alectra's TOU/Tiered pricing pages.
-# Add older/newer periods here as needed.
-TOU_SCHEDULE = RateSchedule(
-    [
-        (date(2025, 11, 1), TouRates(on=0.203, mid=0.157, off=0.098)),
-        (date(2026, 11, 1), TouRates(on=0.189, mid=0.146, off=0.091)),
-    ]
-)
-TIERED_SCHEDULE = RateSchedule(
-    [
-        (date(2025, 11, 1), TieredRates(0.120, 0.142)),
-        (date(2026, 11, 1), TieredRates(0.112, 0.132)),
-    ]
-)
-# Residential tier 1 monthly threshold (kWh), from the same OEB documents.
-TIER_THRESHOLD = {Season.SUMMER: 600.0, Season.WINTER: 1000.0}
+DEFAULT_RATES_FILE = Path(__file__).with_name("rates.yaml")
+
+
+@dataclass(frozen=True)
+class RateConfig:
+    """Rate tables loaded from a YAML file (see rates.yaml)."""
+
+    tou: RateSchedule[TouRates]
+    tiered: RateSchedule[TieredRates]
+    thresholds: dict[str, float]
+
+    @classmethod
+    def load(cls, path: Path = DEFAULT_RATES_FILE) -> "RateConfig":
+        try:
+            with open(path) as f:
+                raw = yaml.safe_load(f)
+            thresholds = {
+                Season.SUMMER: float(raw["thresholds"]["summer"]),
+                Season.WINTER: float(raw["thresholds"]["winter"]),
+            }
+            return cls(
+                RateSchedule(
+                    (e["effective"], TouRates(float(e["on_peak"]), float(e["mid_peak"]), float(e["off_peak"])))
+                    for e in raw["tou"]
+                ),
+                RateSchedule(
+                    (e["effective"], TieredRates(float(e["tier1"]), float(e["tier2"])))
+                    for e in raw["tiered"]
+                ),
+                thresholds,
+            )
+        except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as e:
+            raise SystemExit(f"Could not load rates from {path}: {e!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +231,7 @@ class TouPlan(Plan):
 
     name = "TOU"
 
-    def __init__(self, schedule: RateSchedule[TouRates] = TOU_SCHEDULE):
+    def __init__(self, schedule: RateSchedule[TouRates]):
         self.schedule = schedule
 
     def cost(self, statement: Statement) -> float:
@@ -230,8 +247,8 @@ class TieredPlan(Plan):
 
     def __init__(
         self,
-        schedule: RateSchedule[TieredRates] = TIERED_SCHEDULE,
-        thresholds: dict[str, float] = TIER_THRESHOLD,
+        schedule: RateSchedule[TieredRates],
+        thresholds: dict[str, float],
         days_per_month: float = DAYS_PER_MONTH,
     ):
         self.schedule = schedule
@@ -353,9 +370,11 @@ def expand(paths: Iterable[str]) -> Iterator[Path]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("paths", nargs="+", help="PDF files and/or directories of PDFs")
+    ap.add_argument("--rates", type=Path, default=DEFAULT_RATES_FILE, help="rates YAML file (default: rates.yaml next to this script)")
     args = ap.parse_args(argv)
 
-    analyzer = Analyzer(StatementParser(), TouPlan(), TieredPlan())
+    rates = RateConfig.load(args.rates)
+    analyzer = Analyzer(StatementParser(), TouPlan(rates.tou), TieredPlan(rates.tiered, rates.thresholds))
     comparisons = analyzer.analyze(expand(args.paths))
     for path, err in analyzer.errors:
         print(f"! skipped {path.name}: {err}", file=sys.stderr)

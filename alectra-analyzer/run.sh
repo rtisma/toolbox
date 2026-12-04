@@ -28,4 +28,8 @@ if [[ -n "${REBUILD:-}" ]] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; t
   docker build -q -t "$IMAGE" "$HERE" >&2
 fi
 
-exec docker run --rm -v "$mount_src":/data:ro "$IMAGE" "$container_path"
+# rates.yaml is mounted over the baked-in copy so edits apply without a rebuild.
+exec docker run --rm \
+  -v "$mount_src":/data:ro \
+  -v "$HERE/rates.yaml":/app/rates.yaml:ro \
+  "$IMAGE" "$container_path"

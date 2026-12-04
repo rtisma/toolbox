@@ -1,0 +1,32 @@
+# Rate tables for analyze.py. Edit by hand to add new periods.
+#
+# Each entry applies from its `effective` date until the next entry's date.
+# Statements dated before the first entry fail with a "No rate defined" error.
+# Prices are $/kWh. Add a new block whenever the OEB changes prices (Nov 1,
+# and May 1 if they change mid-year).
+#
+# Sources: OEB RPP Price Report (2025-10-17), OEB backgrounder (2026-10-16),
+# and Alectra's TOU/Tiered pricing pages.
+
+tou:
+  - effective: 2025-11-01
+    on_peak: 0.203
+    mid_peak: 0.157
+    off_peak: 0.098
+  - effective: 2026-11-01
+    on_peak: 0.189
+    mid_peak: 0.146
+    off_peak: 0.091
+
+tiered:
+  - effective: 2025-11-01
+    tier1: 0.120
+    tier2: 0.142
+  - effective: 2026-11-01
+    tier1: 0.112
+    tier2: 0.132
+
+# Residential tier 1 monthly threshold (kWh). Summer May 1-Oct 31, winter Nov 1-Apr 30.
+thresholds:
+  summer: 600
+  winter: 1000

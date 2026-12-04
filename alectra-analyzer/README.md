@@ -13,7 +13,7 @@ Put your statement PDFs in one folder, then run either of the following.
 ./run.sh /path/to/statement.pdf       # a single PDF
 ```
 
-The shim builds the image on first use and mounts the target read-only. Set `REBUILD=1` to force a rebuild after editing `analyze.py`. Passing a single file mounts its parent folder (read-only), so a dedicated statements folder is tidier.
+The shim builds the image on first use and mounts the target read-only. It also mounts your local `rates.yaml`, so rate edits apply without a rebuild. Set `REBUILD=1` to force a rebuild after editing `analyze.py`. Passing a single file mounts its parent folder (read-only), so a dedicated statements folder is tidier.
 
 ### Local Python
 
@@ -55,4 +55,21 @@ Positive savings means Tiered was cheaper. Statements that can't be parsed are s
 
 ## Rates
 
-Rate tables live at the top of `analyze.py` (`TOU_SCHEDULE`, `TIERED_SCHEDULE`, `TIER_THRESHOLD`). They currently cover Nov 1, 2025 onward, from the OEB RPP price report (2025-10-17), the OEB backgrounder (2026-10-16), and Alectra's pricing pages. Statements dated earlier fail with a "No rate defined" error rather than guessing. To analyze older bills, add rows for those periods to the two schedules.
+Rates live in `rates.yaml`, which you can edit by hand. Each entry applies from its `effective` date until the next entry:
+
+```yaml
+tou:
+  - effective: 2026-11-01
+    on_peak: 0.189
+    mid_peak: 0.146
+    off_peak: 0.091
+tiered:
+  - effective: 2026-11-01
+    tier1: 0.112
+    tier2: 0.132
+thresholds:        # residential tier 1 monthly kWh
+  summer: 600
+  winter: 1000
+```
+
+It currently covers Nov 1, 2025 onward, from the OEB RPP price report (2025-10-17), the OEB backgrounder (2026-10-16), and Alectra's pricing pages. Statements dated before the first entry are skipped with a "No rate defined" warning rather than guessed. To analyze older bills, or when the OEB sets new prices, add a block to `tou` and `tiered`. To use a different file locally, pass `--rates path/to/rates.yaml`.
