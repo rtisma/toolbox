@@ -9,19 +9,32 @@
 # and Alectra's TOU/Tiered pricing pages.
 
 tou:
+  # Nov 1, 2025 - Apr 30, 2026
   - effective: 2025-11-01
     on_peak: 0.203
     mid_peak: 0.157
     off_peak: 0.098
+  # May 1, 2026 - Oct 31, 2026
+  - effective: 2026-05-01
+    on_peak: 0.203
+    mid_peak: 0.157
+    off_peak: 0.098
+  # Nov 1, 2026 - Apr 30, 2027
   - effective: 2026-11-01
     on_peak: 0.189
     mid_peak: 0.146
     off_peak: 0.091
 
 tiered:
+  # Nov 1, 2025 - Apr 30, 2026
   - effective: 2025-11-01
     tier1: 0.120
     tier2: 0.142
+  # May 1, 2026 - Oct 31, 2026
+  - effective: 2026-05-01
+    tier1: 0.120
+    tier2: 0.142
+  # Nov 1, 2026 - Apr 30, 2027
   - effective: 2026-11-01
     tier1: 0.112
     tier2: 0.132
